@@ -101,7 +101,18 @@ func (project *Project) SyncProject(name string) (schemaResponse ProjectResponse
 		return schemaResponse, err
 	}
 
+	if len(schemaResponse.Results) == 0 {
+		return schemaResponse, fmt.Errorf("no project found with name %s", name)
+	}
+
+	if len(schemaResponse.Results) > 1 {
+		return schemaResponse, fmt.Errorf("more than one project found with name %s", name)
+	}
+
 	update := schemaResponse.Results[0].Related.Update
+	if update == "" {
+		return schemaResponse, fmt.Errorf("project %s has no update endpoint", name)
+	}
 
 	var b []byte
 	_, err = project.connection.PostFromRelated(update, b)

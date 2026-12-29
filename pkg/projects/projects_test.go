@@ -75,4 +75,16 @@ func TestProjectMethods(t *testing.T) {
 	if _, e := p.SyncProject("p"); e == nil {
 		t.Fatal("sync error")
 	}
+
+	c.postErr = nil
+	for _, body := range []string{
+		`{"results":[]}`,
+		`{"results":[{"id":1},{"id":2}]}`,
+		`{"results":[{"id":1,"related":{}}]}`,
+	} {
+		c.body = body
+		if _, e := p.SyncProject("p"); e == nil {
+			t.Fatalf("expected sync validation error for %s", body)
+		}
+	}
 }
