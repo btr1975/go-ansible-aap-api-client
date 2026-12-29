@@ -80,8 +80,11 @@ func TestConnectionHelpersAndTLS(t *testing.T) {
 	if c.BaseURL.RawQuery != "old=x" {
 		t.Fatal(c.BaseURL)
 	}
-	if got := c.removeQueryParams("http://x/path?name=a&keep=b", "name"); got != "http://x/path?keep=b" {
+	if got, err := c.removeQueryParams("http://x/path?name=a&keep=b", "name"); err != nil || got != "http://x/path?keep=b" {
 		t.Fatal(got)
+	}
+	if _, err := c.removeQueryParams("http://x/path/%zz", "name"); err == nil {
+		t.Fatal("expected URL parse error")
 	}
 
 	if !c.checkOK(&http.Response{StatusCode: 299}) || c.checkOK(&http.Response{StatusCode: 300}) {

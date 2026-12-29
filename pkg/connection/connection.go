@@ -275,15 +275,19 @@ func (connection *Connection) buildURL(uri string, params map[string]string) str
 //
 //	:param theURL: The URL to remove the query parameters from
 //	:param params: The query parameters to remove
-func (connection *Connection) removeQueryParams(theURL string, params ...string) string {
-	a, _ := url.Parse(theURL)
+func (connection *Connection) removeQueryParams(theURL string, params ...string) (string, error) {
+	a, err := url.Parse(theURL)
+	if err != nil {
+		return "", fmt.Errorf("parse URL %q: %w", theURL, err)
+	}
+
 	q := a.Query()
 	for _, value := range params {
 		q.Del(value)
 	}
 	a.RawQuery = q.Encode()
 
-	return a.String()
+	return a.String(), nil
 }
 
 // Get performs a GET request
@@ -320,7 +324,14 @@ func (connection *Connection) GetFromRelated(uri string) (response *http.Respons
 //	:param ctx: The context to use for the request
 //	:param uri: The URI to use
 func (connection *Connection) GetFromRelatedContext(ctx context.Context, uri string) (*http.Response, error) {
-	finalURL := connection.removeQueryParams(connection.BaseURL.JoinPath(uri).String(), "name")
+	finalURL, err := connection.removeQueryParams(
+		connection.BaseURL.JoinPath(uri).String(),
+		"name",
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	return connection.do(ctx, http.MethodGet, finalURL, nil)
 }
 
