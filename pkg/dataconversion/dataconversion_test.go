@@ -1,6 +1,8 @@
 package dataconversion
 
 import (
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -158,6 +160,12 @@ func TestDataConverter_JSONStringToStruct(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Errorf("DataConverter.JSONStringToStruct() error = %v, wantErr %v", err, tt.wantErr)
 				return
+			}
+			if tt.wantErr {
+				var syntaxErr *json.SyntaxError
+				if !errors.As(err, &syntaxErr) {
+					t.Errorf("DataConverter.JSONStringToStruct() error = %v, want wrapped *json.SyntaxError", err)
+				}
 			}
 		})
 	}
