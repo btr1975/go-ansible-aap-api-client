@@ -1,5 +1,5 @@
 /*
-Package connection provides a basic connection for Ansible AAP
+Package connection provides an HTTP connection for Ansible AAP.
 */
 package connection
 

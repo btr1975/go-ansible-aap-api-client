@@ -2,9 +2,13 @@ package organizations
 
 // OrganizationRequestSchema is the schema for an organization request
 type OrganizationRequestSchema struct {
+	// Name is the organization name.
 	Name               string `json:"name" yaml:"name"`
+	// Description describes the organization.
 	Description        string `json:"description" yaml:"description"`
+	// MaxHosts is the maximum number of hosts.
 	MaxHosts           int32  `json:"max_hosts" yaml:"max_hosts"`
+	// DefaultEnvironment is the default execution environment.
 	DefaultEnvironment string `json:"default_environment" yaml:"default_environment"`
 }
 
@@ -34,20 +38,32 @@ type OrganizationRelatedResponseSchema struct {
 
 // OrganizationResponseSingleSchema is the schema for a single organization response item
 type OrganizationResponseSingleSchema struct {
+	// ID is the organization ID.
 	ID      int32                             `json:"id" yaml:"id"`
+	// Type is the API resource type.
 	Type    string                            `json:"type" yaml:"type"`
+	// URL is the API resource URL.
 	URL     string                            `json:"url" yaml:"url"`
+	// Related contains related API resource URLs.
 	Related OrganizationRelatedResponseSchema `json:"related" yaml:"related"`
+	// OrganizationRequestSchema contains organization request fields.
 	OrganizationRequestSchema
+	// Created is the creation timestamp.
 	Created          string `json:"created" yaml:"created"`
+	// Modified is the last modification timestamp.
 	Modified         string `json:"modified" yaml:"modified"`
+	// CustomVirtualenv indicates whether a custom virtual environment is used.
 	CustomVirtualenv bool   `json:"custom_virtualenv" yaml:"custom_virtualenv"`
 }
 
 // OrganizationResponseSchema is the schema for an organization response
 type OrganizationResponseSchema struct {
+	// Count is the total result count.
 	Count    int32                              `json:"count" yaml:"count"`
+	// Next is the URL of the next page.
 	Next     string                             `json:"next" yaml:"next"`
+	// Previous is the URL of the previous page.
 	Previous string                             `json:"previous" yaml:"previous"`
+	// Results contains the organization results.
 	Results  []OrganizationResponseSingleSchema `json:"results" yaml:"results"`
 }

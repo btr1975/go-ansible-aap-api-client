@@ -1,5 +1,5 @@
 /*
-Package projects provides a way to manipulate projects for Ansible AAP
+Package projects provides a way to manipulate projects for Ansible AAP.
 */
 package projects
 
@@ -12,8 +12,10 @@ import (
 
 // Project represents an AAP project
 type Project struct {
-	URI            string
+	// URI is the API path for projects.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
@@ -72,7 +74,7 @@ func (project *Project) GetProject(name string) (schemaResponse ProjectResponseS
 	return schemaResponse, nil
 }
 
-// GetProjectID gets a job template ID by name
+// GetProjectID gets a project ID by name
 //
 //	:param name: The name of the project to get the ID for
 func (project *Project) GetProjectID(name string) (id int32, err error) {
@@ -91,7 +93,7 @@ func (project *Project) GetProjectID(name string) (id int32, err error) {
 	return schemaResponse.Results[0].ID, nil
 }
 
-// SyncProject syncs project by name
+// SyncProject synchronizes a project by name.
 //
 //	:param name: The name of the project to get
 func (project *Project) SyncProject(name string) (schemaResponse ProjectResponseSchema, err error) {

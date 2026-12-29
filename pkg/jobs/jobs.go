@@ -1,5 +1,5 @@
 /*
-Package jobs provides a way to manipulate jobs for Ansible AAP
+Package jobs provides a way to manipulate jobs for Ansible AAP.
 */
 package jobs
 
@@ -34,7 +34,7 @@ func NewJob(basicConnection connection.BasicConnection) *Job {
 	}
 }
 
-// GetAllJobs gets all jobs
+// GetAllJobs gets all jobs.
 func (job *Job) GetAllJobs() (schemaResponse JobResponseSchema, err error) {
 	schemaResponse = JobResponseSchema{}
 

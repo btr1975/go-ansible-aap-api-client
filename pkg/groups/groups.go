@@ -1,5 +1,5 @@
 /*
-Package groups provides a way to manipulate groups for Ansible AAP
+Package groups provides a way to manipulate groups for Ansible AAP.
 */
 package groups
 
@@ -15,8 +15,10 @@ import (
 
 // Group represents an AAP group
 type Group struct {
-	URI            string
+	// URI is the API path for groups.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
@@ -145,6 +147,10 @@ func (group *Group) UpdateGroup(
 	return schemaResponse, nil
 }
 
+// AddHostToGroup adds a host to a group by ID.
+//
+//	:param id: The ID of the group to add the host to
+//	:param schema: The host request schema to use
 func (group *Group) AddHostToGroup(
 	id int32,
 	schema hosts.HostRequestSchema,

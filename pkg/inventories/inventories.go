@@ -1,5 +1,5 @@
 /*
-Package inventories provides a way to manipulate inventories for Ansible AAP
+Package inventories provides a way to manipulate inventories for Ansible AAP.
 */
 package inventories
 
@@ -15,14 +15,16 @@ import (
 
 // Inventory represents an AAP inventory
 type Inventory struct {
-	URI            string
+	// URI is the API path for inventories.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
 // NewInventory creates a new inventory instance
 //
-// :param basicConnection: The basic connection to use
+//	:param basicConnection: The basic connection to use
 func NewInventory(basicConnection connection.BasicConnection) *Inventory {
 	return &Inventory{
 		URI:            "inventories/",

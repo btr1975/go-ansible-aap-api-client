@@ -1,5 +1,5 @@
 /*
-Package jobtemplates provides a way to manipulate jobs templates for Ansible AAP
+Package jobtemplates provides a way to manipulate job templates for Ansible AAP.
 */
 package jobtemplates
 

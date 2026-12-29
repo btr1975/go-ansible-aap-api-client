@@ -1,5 +1,5 @@
 /*
-Package dataconversion provides some helpful functions for converting data
+Package dataconversion provides functions for converting data.
 */
 package dataconversion
 
@@ -24,6 +24,7 @@ type DataConverterInterface interface {
 
 type DataConverter struct{}
 
+// NewDataConverter creates a data converter.
 func NewDataConverter() DataConverterInterface {
 	return &DataConverter{}
 }
