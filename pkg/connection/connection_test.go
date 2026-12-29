@@ -2,6 +2,7 @@ package connection
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestConnectionRequests(t *testing.T) {
@@ -190,4 +192,68 @@ func TestConnectionTransportErrors(t *testing.T) {
 			t.Fatal("expected transport error")
 		}
 	}
+}
+
+func TestConnectionOptionsAndContext(t *testing.T) {
+	customClient := &http.Client{
+		Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			if err := request.Context().Err(); err != nil {
+				return nil, err
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(`{}`)),
+				Header:     make(http.Header),
+				Request:    request,
+			}, nil
+		}),
+	}
+
+	connection, err := NewConnection(
+		"http://example.test",
+		"u",
+		"p",
+		false,
+		"",
+		ConnectionOptions{HTTPClient: customClient},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if connection.client != customClient {
+		t.Fatal("custom HTTP client was not used")
+	}
+
+	response, err := connection.GetContext(context.Background(), "resource", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := connection.GetContext(canceled, "resource", nil); err == nil {
+		t.Fatal("expected context cancellation error")
+	}
+
+	timeoutConnection, err := NewConnection(
+		"http://example.test",
+		"u",
+		"p",
+		false,
+		"",
+		ConnectionOptions{Timeout: 2 * time.Second},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if timeoutConnection.client.Timeout != 2*time.Second {
+		t.Fatalf("timeout = %s", timeoutConnection.client.Timeout)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return fn(request)
 }

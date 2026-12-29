@@ -5,6 +5,7 @@ package connection
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -34,6 +35,13 @@ type Connection struct {
 	APIVersion string
 	Headers    map[string]string
 	transport  *http.Transport
+	client     *http.Client
+}
+
+// ConnectionOptions configures an HTTP connection.
+type ConnectionOptions struct {
+	HTTPClient *http.Client
+	Timeout    time.Duration
 }
 
 // NewConnection creates a new connection
@@ -49,6 +57,7 @@ func NewConnection(
 	password string,
 	sslVerify bool,
 	certPath string,
+	options ...ConnectionOptions,
 ) (*Connection, error) {
 	baseURLParsed, err := url.Parse(baseURL)
 
@@ -74,6 +83,18 @@ func NewConnection(
 	}
 
 	connection.transport = &http.Transport{TLSClientConfig: tlsConfig}
+	connection.client = &http.Client{
+		Transport: connection.transport,
+		Timeout:   10 * time.Second,
+	}
+
+	if len(options) > 0 {
+		if options[0].HTTPClient != nil {
+			connection.client = options[0].HTTPClient
+		} else if options[0].Timeout > 0 {
+			connection.client.Timeout = options[0].Timeout
+		}
+	}
 
 	return connection, nil
 }
@@ -123,26 +144,21 @@ func (connection *Connection) createTLSConfig(sslVerify bool, certPath string) (
 //	:param finalURL: The final URL to use
 //	:param data: The data to send
 func (connection *Connection) createRequest(method string, finalURL string, data *bytes.Buffer) (*http.Request, error) {
+	return connection.createRequestWithContext(context.Background(), method, finalURL, data)
+}
 
-	if data == nil {
-		request, err := http.NewRequest(method, finalURL, nil)
-
-		if err != nil {
-			return nil, err
-		}
-
-		for key, value := range connection.Headers {
-			request.Header.Set(key, value)
-		}
-
-		request.SetBasicAuth(connection.Username, connection.Password)
-
-		return request, nil
-
+func (connection *Connection) createRequestWithContext(
+	ctx context.Context,
+	method string,
+	finalURL string,
+	data *bytes.Buffer,
+) (*http.Request, error) {
+	var body io.Reader
+	if data != nil {
+		body = data
 	}
 
-	request, err := http.NewRequest(method, finalURL, data)
-
+	request, err := http.NewRequestWithContext(ctx, method, finalURL, body)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +170,51 @@ func (connection *Connection) createRequest(method string, finalURL string, data
 	request.SetBasicAuth(connection.Username, connection.Password)
 
 	return request, nil
+}
 
+// do executes an HTTP request and validates the response status.
+func (connection *Connection) do(
+	ctx context.Context,
+	method string,
+	finalURL string,
+	data []byte,
+) (*http.Response, error) {
+	var body *bytes.Buffer
+	if data != nil {
+		body = bytes.NewBuffer(data)
+	}
+
+	request, err := connection.createRequestWithContext(ctx, method, finalURL, body)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := connection.client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+
+	if !connection.checkOK(response) {
+		defer response.Body.Close()
+		body, readErr := io.ReadAll(response.Body)
+		if readErr != nil {
+			return nil, fmt.Errorf(
+				"error %s response code %d: %w",
+				method,
+				response.StatusCode,
+				readErr,
+			)
+		}
+
+		return nil, fmt.Errorf(
+			"error %s response code %d, detail: %s",
+			method,
+			response.StatusCode,
+			string(body),
+		)
+	}
+
+	return response, nil
 }
 
 // checkOK checks if the response is OK
@@ -203,74 +263,30 @@ func (connection *Connection) removeQueryParams(theURL string, params ...string)
 //	:param uri: The URI to use
 //	:param params: The parameters to pass
 func (connection *Connection) Get(uri string, params map[string]string) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.GetContext(context.Background(), uri, params)
+}
 
+// GetContext performs a GET request with a context.
+func (connection *Connection) GetContext(
+	ctx context.Context,
+	uri string,
+	params map[string]string,
+) (*http.Response, error) {
 	finalURL := connection.buildURL(uri, params)
-
-	request, err := connection.createRequest("GET", finalURL, nil)
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf(
-			"error GET response code %d, detail: %s",
-			response.StatusCode,
-			string(body),
-		)
-	}
-
-	return response, err
-
+	return connection.do(ctx, http.MethodGet, finalURL, nil)
 }
 
 // GetFromRelated performs a GET request from a related response
 //
 //	:param uri: The URI to use
 func (connection *Connection) GetFromRelated(uri string) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.GetFromRelatedContext(context.Background(), uri)
+}
 
+// GetFromRelatedContext performs a GET request from a related response with a context.
+func (connection *Connection) GetFromRelatedContext(ctx context.Context, uri string) (*http.Response, error) {
 	finalURL := connection.removeQueryParams(connection.BaseURL.JoinPath(uri).String(), "name")
-
-	request, err := connection.createRequest("GET", finalURL, nil)
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf(
-			"error GET response code %d, detail: %s",
-			response.StatusCode,
-			string(body),
-		)
-	}
-
-	return response, err
-
+	return connection.do(ctx, http.MethodGet, finalURL, nil)
 }
 
 // Post performs a POST request
@@ -278,32 +294,13 @@ func (connection *Connection) GetFromRelated(uri string) (response *http.Respons
 //	:param uri: The URI to use
 //	:param data: The data to POST
 func (connection *Connection) Post(uri string, data []byte) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.PostContext(context.Background(), uri, data)
+}
 
+// PostContext performs a POST request with a context.
+func (connection *Connection) PostContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
-
-	request, err := connection.createRequest("POST", finalURL.String(), bytes.NewBuffer(data))
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf("error POST response code %d, detail: %s", response.StatusCode, string(body))
-	}
-
-	return response, err
+	return connection.do(ctx, http.MethodPost, finalURL.String(), data)
 }
 
 // PostFromRelated performs a POST request from a related response
@@ -311,32 +308,17 @@ func (connection *Connection) Post(uri string, data []byte) (response *http.Resp
 //	:param uri: The URI to use
 //	:param data: The data to POST
 func (connection *Connection) PostFromRelated(uri string, data []byte) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.PostFromRelatedContext(context.Background(), uri, data)
+}
 
+// PostFromRelatedContext performs a related POST request with a context.
+func (connection *Connection) PostFromRelatedContext(
+	ctx context.Context,
+	uri string,
+	data []byte,
+) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(uri)
-
-	request, err := connection.createRequest("POST", finalURL.String(), bytes.NewBuffer(data))
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf("error POST response code %d, detail: %s", response.StatusCode, string(body))
-	}
-
-	return response, err
+	return connection.do(ctx, http.MethodPost, finalURL.String(), data)
 }
 
 // Patch performs a PATCH request
@@ -344,32 +326,13 @@ func (connection *Connection) PostFromRelated(uri string, data []byte) (response
 //	:param uri: The URI to use
 //	:param data: The data to PATCH
 func (connection *Connection) Patch(uri string, data []byte) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.PatchContext(context.Background(), uri, data)
+}
 
+// PatchContext performs a PATCH request with a context.
+func (connection *Connection) PatchContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
-
-	request, err := connection.createRequest("PATCH", finalURL.String(), bytes.NewBuffer(data))
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf("error PATCH response code %d, detail: %s", response.StatusCode, string(body))
-	}
-
-	return response, err
+	return connection.do(ctx, http.MethodPatch, finalURL.String(), data)
 }
 
 // Delete performs a DELETE request
@@ -377,30 +340,11 @@ func (connection *Connection) Patch(uri string, data []byte) (response *http.Res
 //	:param uri: The URI to use
 //	:param data: The data to DELETE
 func (connection *Connection) Delete(uri string, data []byte) (response *http.Response, err error) {
-	client := &http.Client{
-		Transport: connection.transport,
-		Timeout:   time.Second * 10,
-	}
+	return connection.DeleteContext(context.Background(), uri, data)
+}
 
+// DeleteContext performs a DELETE request with a context.
+func (connection *Connection) DeleteContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
-
-	request, err := connection.createRequest("DELETE", finalURL.String(), bytes.NewBuffer(data))
-
-	if err != nil {
-		return nil, err
-	}
-
-	response, err = client.Do(request)
-
-	if err != nil {
-		return nil, err
-	}
-
-	if !connection.checkOK(response) {
-		body, _ := io.ReadAll(response.Body)
-		defer response.Body.Close()
-		return nil, fmt.Errorf("error DELETE response code %d, detail: %s", response.StatusCode, string(body))
-	}
-
-	return response, err
+	return connection.do(ctx, http.MethodDelete, finalURL.String(), data)
 }
