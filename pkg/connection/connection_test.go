@@ -72,13 +72,16 @@ func TestConnectionHelpersAndTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.addQueryParams(map[string]string{"a": "b"})
-	if !strings.Contains(c.BaseURL.RawQuery, "a=b") {
+	if got := c.buildURL("resource", map[string]string{"a": "b"}); got != "http://example.test/base/api/v2/resource?a=b&old=x" {
+		t.Fatal(got)
+	}
+	if c.BaseURL.RawQuery != "old=x" {
 		t.Fatal(c.BaseURL)
 	}
 	if got := c.removeQueryParams("http://x/path?name=a&keep=b", "name"); got != "http://x/path?keep=b" {
 		t.Fatal(got)
 	}
+
 	if !c.checkOK(&http.Response{StatusCode: 299}) || c.checkOK(&http.Response{StatusCode: 300}) {
 		t.Fatal("checkOK")
 	}
@@ -108,6 +111,42 @@ func TestConnectionHelpersAndTLS(t *testing.T) {
 	}
 	if _, err := verified.createTLSConfig(true, writeBadPEM(t)); err == nil {
 		t.Fatal("pem error")
+	}
+}
+
+func TestGetDoesNotPersistQueryParams(t *testing.T) {
+	var queries []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.RawQuery)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	c, err := NewConnection(server.URL, "u", "p", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := c.Get("resource", map[string]string{"name": "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+
+	response, err = c.Get("resource", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+
+	if len(queries) != 2 {
+		t.Fatalf("queries = %v", queries)
+	}
+	if queries[0] != "name=first" {
+		t.Fatalf("first query = %q", queries[0])
+	}
+	if queries[1] != "" {
+		t.Fatalf("second query = %q", queries[1])
 	}
 }
 

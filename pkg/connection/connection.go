@@ -168,15 +168,19 @@ func (connection *Connection) checkOK(response *http.Response) bool {
 	return false
 }
 
-// addQueryParams adds query parameters
+// buildURL builds a request URL with query parameters.
 //
-//	:param params: The query parameters to add
-func (connection *Connection) addQueryParams(params map[string]string) {
-	q := connection.BaseURL.Query()
+//	:param uri: The URI to use
+//	:param params: The parameters to add
+func (connection *Connection) buildURL(uri string, params map[string]string) string {
+	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
+	q := finalURL.Query()
 	for key, value := range params {
 		q.Set(key, value)
 	}
-	connection.BaseURL.RawQuery = q.Encode()
+	finalURL.RawQuery = q.Encode()
+
+	return finalURL.String()
 }
 
 // removeQueryParams removes query parameters
@@ -204,13 +208,9 @@ func (connection *Connection) Get(uri string, params map[string]string) (respons
 		Timeout:   time.Second * 10,
 	}
 
-	if params != nil {
-		connection.addQueryParams(params)
-	}
+	finalURL := connection.buildURL(uri, params)
 
-	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
-
-	request, err := connection.createRequest("GET", finalURL.String(), nil)
+	request, err := connection.createRequest("GET", finalURL, nil)
 
 	if err != nil {
 		return nil, err
