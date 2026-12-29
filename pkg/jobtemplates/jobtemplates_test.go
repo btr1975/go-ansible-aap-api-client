@@ -1,11 +1,15 @@
 package jobtemplates
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/btr1975/go-ansible-aap-api-client/pkg/jobs"
 )
 
 type jtConn struct {
@@ -95,5 +99,74 @@ func TestJobManagement(t *testing.T) {
 	c.err = errors.New("status")
 	if _, e := m2.PollCompletion(false, JobTemplateSimpleRequestSchema{}); e == nil {
 		t.Fatal("status error")
+	}
+}
+
+type contextJTConn struct {
+	*jtConn
+	status string
+}
+
+func (c *contextJTConn) GetContext(
+	ctx context.Context,
+	_ string,
+	_ map[string]string,
+) (*http.Response, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(`{"status":"` + c.status + `"}`)),
+	}, nil
+}
+
+func (c *contextJTConn) PostContext(
+	ctx context.Context,
+	uri string,
+	data []byte,
+) (*http.Response, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	return c.Post(uri, data)
+}
+
+func TestPollCompletionContext(t *testing.T) {
+	connection := &contextJTConn{
+		jtConn: &jtConn{},
+		status: "successful",
+	}
+	management := &JobManagement{
+		jobTemplate: NewJobTemplate(connection),
+		job:         jobs.NewJob(connection),
+		jobID:       1,
+	}
+
+	response, err := management.PollCompletionContext(
+		context.Background(),
+		PollOptions{Interval: time.Hour},
+		JobTemplateSimpleRequestSchema{},
+	)
+	if err != nil || response.Status != "successful" {
+		t.Fatal(response, err)
+	}
+
+	connection.status = "running"
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		cancel()
+	}()
+
+	_, err = management.PollCompletionContext(
+		ctx,
+		PollOptions{Interval: time.Hour},
+		JobTemplateSimpleRequestSchema{},
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context cancellation", err)
 	}
 }
