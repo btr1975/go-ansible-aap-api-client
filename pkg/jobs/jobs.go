@@ -85,6 +85,7 @@ func (job *Job) GetJobStdOut(id int32, outputFormat string) (response string, er
 	if err != nil {
 		return "", err
 	}
+	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
