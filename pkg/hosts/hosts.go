@@ -1,5 +1,5 @@
 /*
-Package hosts provides a way to manipulate hosts for Ansible AAP
+Package hosts provides a way to manipulate hosts for Ansible AAP.
 */
 package hosts
 
@@ -13,8 +13,10 @@ import (
 
 // Host represents an AAP host
 type Host struct {
-	URI            string
+	// URI is the API path for hosts.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 

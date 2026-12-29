@@ -1,5 +1,5 @@
 /*
-Package projects provides a way to manipulate projects for Ansible AAP
+Package projects provides a way to manipulate projects for Ansible AAP.
 */
 package projects
 
@@ -12,8 +12,10 @@ import (
 
 // Project represents an AAP project
 type Project struct {
-	URI            string
+	// URI is the API path for projects.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
@@ -72,7 +74,7 @@ func (project *Project) GetProject(name string) (schemaResponse ProjectResponseS
 	return schemaResponse, nil
 }
 
-// GetProjectID gets a job template ID by name
+// GetProjectID gets a project ID by name
 //
 //	:param name: The name of the project to get the ID for
 func (project *Project) GetProjectID(name string) (id int32, err error) {
@@ -91,7 +93,7 @@ func (project *Project) GetProjectID(name string) (id int32, err error) {
 	return schemaResponse.Results[0].ID, nil
 }
 
-// SyncProject syncs project by name
+// SyncProject synchronizes a project by name.
 //
 //	:param name: The name of the project to get
 func (project *Project) SyncProject(name string) (schemaResponse ProjectResponseSchema, err error) {
@@ -101,7 +103,18 @@ func (project *Project) SyncProject(name string) (schemaResponse ProjectResponse
 		return schemaResponse, err
 	}
 
+	if len(schemaResponse.Results) == 0 {
+		return schemaResponse, fmt.Errorf("no project found with name %s", name)
+	}
+
+	if len(schemaResponse.Results) > 1 {
+		return schemaResponse, fmt.Errorf("more than one project found with name %s", name)
+	}
+
 	update := schemaResponse.Results[0].Related.Update
+	if update == "" {
+		return schemaResponse, fmt.Errorf("project %s has no update endpoint", name)
+	}
 
 	var b []byte
 	_, err = project.connection.PostFromRelated(update, b)

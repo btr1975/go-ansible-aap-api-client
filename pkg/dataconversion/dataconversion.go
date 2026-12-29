@@ -1,5 +1,5 @@
 /*
-Package dataconversion provides some helpful functions for converting data
+Package dataconversion provides functions for converting data.
 */
 package dataconversion
 
@@ -24,6 +24,7 @@ type DataConverterInterface interface {
 
 type DataConverter struct{}
 
+// NewDataConverter creates a data converter.
 func NewDataConverter() DataConverterInterface {
 	return &DataConverter{}
 }
@@ -37,7 +38,7 @@ func (dc *DataConverter) StructToJSONString(structData any) (jsonString string, 
 	err = encoder.Encode(&structData)
 
 	if err != nil {
-		return "", fmt.Errorf("error StructToJsonString encoder.Encode %v", err)
+		return "", fmt.Errorf("error StructToJsonString encoder.Encode %w", err)
 	}
 
 	return destinationString.String(), nil
@@ -57,7 +58,7 @@ func (dc *DataConverter) JSONStringToStruct(structData any, jsonString string) (
 	err = decoder.Decode(structData)
 
 	if err != nil {
-		return errors.New(fmt.Sprintf("error JSONStringToStruct decoder.Decode %v", err))
+		return fmt.Errorf("error JSONStringToStruct decoder.Decode %w", err)
 	}
 
 	return nil
@@ -72,7 +73,7 @@ func (dc *DataConverter) StructToYAMLString(structData any) (yamlString string, 
 	err = encoder.Encode(&structData)
 
 	if err != nil {
-		return "", errors.New(fmt.Sprintf("error StructToYAMLString encoder.Encode %v", err))
+		return "", fmt.Errorf("error StructToYAMLString encoder.Encode %w", err)
 	}
 
 	return fmt.Sprintf("---\n%s", destinationString.String()), nil
@@ -92,7 +93,7 @@ func (dc *DataConverter) YAMLStringToStruct(structData any, yamlString string) (
 	decoder := yaml.NewDecoder(stringReader)
 	err = decoder.Decode(structData)
 	if err != nil {
-		return errors.New(fmt.Sprintf("error YAMLStringToStruct decoder.Decode %v", err))
+		return fmt.Errorf("error YAMLStringToStruct decoder.Decode %w", err)
 	}
 
 	return nil
@@ -113,7 +114,7 @@ func (dc *DataConverter) ResponseBodyToStruct(structData any, response http.Resp
 	err = decoder.Decode(structData)
 
 	if err != nil {
-		return errors.New(fmt.Sprintf("error ResponseBodyToStruct decoder.Decode %v", err))
+		return fmt.Errorf("error ResponseBodyToStruct decoder.Decode %w", err)
 	}
 
 	return nil

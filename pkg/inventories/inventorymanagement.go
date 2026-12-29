@@ -11,14 +11,17 @@ import (
 
 // InventoryManagement represents an AAP inventory management object
 type InventoryManagement struct {
+	// Inventory manages inventories.
 	Inventory *Inventory
+	// Group manages groups.
 	Group     *groups.Group
+	// Host manages hosts.
 	Host      *hosts.Host
 }
 
 // NewInventoryManagement creates a new inventory management instance
 //
-// :param basicConnection: The basic connection to use
+//	:param basicConnection: The basic connection to use
 func NewInventoryManagement(basicConnection connection.BasicConnection) *InventoryManagement {
 	return &InventoryManagement{
 		Inventory: NewInventory(basicConnection),
@@ -32,6 +35,7 @@ type InventoryBuilder struct {
 	inventoryManagement *InventoryManagement
 	inventory           InventoryRequestSchema
 	inventoryName       string
+	// InventoryID is the ID of the inventory being built.
 	InventoryID         int32
 	iosGroupVars        groups.GroupGeneralNetwork
 	iosHosts            []hosts.HostRequestSchema
@@ -52,7 +56,7 @@ type InventoryBuilder struct {
 
 // NewInventoryBuilder creates a new inventory builder instance
 //
-// :param inventoryManagement: The inventory management object to use
+//	:param inventoryManagement: The inventory management object to use
 func NewInventoryBuilder(
 	inventoryManagement *InventoryManagement,
 	inventory InventoryRequestSchema,
@@ -176,63 +180,63 @@ func (ib *InventoryBuilder) Run() (err error) {
 
 // AddIOSHost adds an IOS host to the inventory builder
 //
-// :param host: The host to add
+//	:param host: The host to add
 func (ib *InventoryBuilder) AddIOSHost(host hosts.HostRequestSchema) {
 	ib.iosHosts = append(ib.iosHosts, host)
 }
 
 // AddIOSHosts adds multiple IOS hosts to the inventory builder
 //
-// :param hosts: The hosts to add
+//	:param hosts: The hosts to add
 func (ib *InventoryBuilder) AddIOSHosts(hosts []hosts.HostRequestSchema) {
 	ib.iosHosts = append(ib.iosHosts, hosts...)
 }
 
 // AddIOSXRHost adds an IOS XR host to the inventory builder
 //
-// :param host: The host to add
+//	:param host: The host to add
 func (ib *InventoryBuilder) AddIOSXRHost(host hosts.HostRequestSchema) {
 	ib.iosxrHosts = append(ib.iosxrHosts, host)
 }
 
 // AddIOSXRHosts adds multiple IOS XR hosts to the inventory builder
 //
-// :param hosts: The hosts to add
+//	:param hosts: The hosts to add
 func (ib *InventoryBuilder) AddIOSXRHosts(hosts []hosts.HostRequestSchema) {
 	ib.iosxrHosts = append(ib.iosxrHosts, hosts...)
 }
 
 // AddNXOSHost adds an NX-OS host to the inventory builder
 //
-// :param host: The host to add
+//	:param host: The host to add
 func (ib *InventoryBuilder) AddNXOSHost(host hosts.HostRequestSchema) {
 	ib.nxosHosts = append(ib.nxosHosts, host)
 }
 
 // AddNXOSHosts adds multiple NX-OS hosts to the inventory builder
 //
-// :param hosts: The hosts to add
+//	:param hosts: The hosts to add
 func (ib *InventoryBuilder) AddNXOSHosts(hosts []hosts.HostRequestSchema) {
 	ib.nxosHosts = append(ib.nxosHosts, hosts...)
 }
 
 // AddEOSHost adds an EOS host to the inventory builder
 //
-// :param host: The host to add
+//	:param host: The host to add
 func (ib *InventoryBuilder) AddEOSHost(host hosts.HostRequestSchema) {
 	ib.eosHosts = append(ib.eosHosts, host)
 }
 
 // AddEOSHosts adds multiple EOS hosts to the inventory builder
 //
-// :param hosts: The hosts to add
+//	:param hosts: The hosts to add
 func (ib *InventoryBuilder) AddEOSHosts(hosts []hosts.HostRequestSchema) {
 	ib.eosHosts = append(ib.eosHosts, hosts...)
 }
 
 // customGroupExists checks if a custom group exists
 //
-// :param groupName: The group name to check
+//	:param groupName: The group name to check
 func (ib *InventoryBuilder) customGroupExists(groupName string) bool {
 	for _, group := range ib.customGroups {
 		if group.Name == groupName {
@@ -245,7 +249,7 @@ func (ib *InventoryBuilder) customGroupExists(groupName string) bool {
 
 // AddCustomGroup adds a custom group to the inventory builder
 //
-// :param group: The group to add
+//	:param group: The group to add
 func (ib *InventoryBuilder) AddCustomGroup(group groups.GroupRequestSchema) (err error) {
 	if ib.customGroupExists(group.Name) {
 		return fmt.Errorf("custom group %s already exists", group.Name)
@@ -258,7 +262,7 @@ func (ib *InventoryBuilder) AddCustomGroup(group groups.GroupRequestSchema) (err
 
 // AddCustomGroups adds multiple custom groups to the inventory builder
 //
-// :param groups: The groups to add
+//	:param groups: The groups to add
 func (ib *InventoryBuilder) AddCustomGroups(groups []groups.GroupRequestSchema) (err error) {
 	for _, group := range groups {
 		if ib.customGroupExists(group.Name) {
@@ -274,8 +278,8 @@ func (ib *InventoryBuilder) AddCustomGroups(groups []groups.GroupRequestSchema) 
 
 // AddHostToCustomGroup adds a host to a custom group to the inventory builder
 //
-// :param groupName: The group name to add the host to
-// :param host: The host to add
+//	:param groupName: The group name to add the host to
+//	:param host: The host to add
 func (ib *InventoryBuilder) AddHostToCustomGroup(groupName string, host hosts.HostRequestSchema) (err error) {
 	if !ib.customGroupExists(groupName) {
 		return fmt.Errorf("custom group %s does not exists", groupName)
@@ -289,10 +293,10 @@ func (ib *InventoryBuilder) AddHostToCustomGroup(groupName string, host hosts.Ho
 	return nil
 }
 
-// AddHostsToCustomGroup adds a multiple hosts to a custom group to the inventory builder
+// AddHostsToCustomGroup adds multiple hosts to a custom group in the inventory builder.
 //
-// :param groupName: The group name to add the host to
-// :param hosts: The hosts to add
+//	:param groupName: The group name to add the host to
+//	:param hosts: The hosts to add
 func (ib *InventoryBuilder) AddHostsToCustomGroup(groupName string, hosts []hosts.HostRequestSchema) (err error) {
 	if !ib.customGroupExists(groupName) {
 		return fmt.Errorf("custom group %s does not exists", groupName)
@@ -346,7 +350,7 @@ func (ib *InventoryBuilder) createBasicGroups() (err error) {
 
 // getBasicGroupsRequestSchema gets the basic group request schema for a given NOS
 //
-// :param nos: The NOS to get the group request schema for
+//	:param nos: The NOS to get the group request schema for
 func (ib *InventoryBuilder) getBasicGroupsRequestSchema(nos string) (groupSchema groups.GroupRequestSchema, err error) {
 	dc := dataconversion.NewDataConverter()
 

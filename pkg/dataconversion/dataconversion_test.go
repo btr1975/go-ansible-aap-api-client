@@ -1,6 +1,11 @@
 package dataconversion
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -156,6 +161,12 @@ func TestDataConverter_JSONStringToStruct(t *testing.T) {
 				t.Errorf("DataConverter.JSONStringToStruct() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
+			if tt.wantErr {
+				var syntaxErr *json.SyntaxError
+				if !errors.As(err, &syntaxErr) {
+					t.Errorf("DataConverter.JSONStringToStruct() error = %v, want wrapped *json.SyntaxError", err)
+				}
+			}
 		})
 	}
 }
@@ -167,6 +178,7 @@ func TestDataConverter_YAMLStringToStruct(t *testing.T) {
 
 	type fields struct {
 	}
+
 	type args struct {
 		structData *structData
 		data       string
@@ -208,5 +220,29 @@ func TestDataConverter_YAMLStringToStruct(t *testing.T) {
 				return
 			}
 		})
+	}
+}
+
+func TestDataConverterPointerAndResponseErrors(t *testing.T) {
+	dc := &DataConverter{}
+	if err := dc.JSONStringToStruct(struct{}{}, "{}"); err == nil {
+		t.Fatal("pointer required")
+	}
+
+	if err := dc.YAMLStringToStruct(struct{}{}, "x: y"); err == nil {
+		t.Fatal("pointer required")
+	}
+
+	if err := dc.ResponseBodyToStruct(struct{}{}, http.Response{Body: io.NopCloser(strings.NewReader("{}"))}); err == nil {
+		t.Fatal("pointer required")
+	}
+	var out struct {
+		Name string `json:"name"`
+	}
+	if err := dc.ResponseBodyToStruct(&out, http.Response{Body: io.NopCloser(strings.NewReader(`{"name":"x"}`))}); err != nil || out.Name != "x" {
+		t.Fatal(err, out)
+	}
+	if err := dc.ResponseBodyToStruct(&out, http.Response{Body: io.NopCloser(strings.NewReader("{"))}); err == nil {
+		t.Fatal("decode error")
 	}
 }

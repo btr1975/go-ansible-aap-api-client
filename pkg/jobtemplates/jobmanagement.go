@@ -1,6 +1,7 @@
 package jobtemplates
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -11,13 +12,28 @@ import (
 
 // JobManagement represents an AAP job management object
 type JobManagement struct {
-	jobTemplate     *JobTemplate
-	job             *jobs.Job
-	jobID           int32
+	// The job template client.
+	jobTemplate *JobTemplate
+	// The job client.
+	job *jobs.Job
+	// The ID of the current job.
+	jobID int32
+	// The name of the job template.
 	jobTemplateName string
-	jobTemplateID   int32
-	inventoryName   string
-	inventoryID     int32
+	// The ID of the job template.
+	jobTemplateID int32
+	// The name of the inventory.
+	inventoryName string
+	// The ID of the inventory.
+	inventoryID int32
+}
+
+// PollOptions configures job completion polling.
+type PollOptions struct {
+	// Interval is the time to wait between status requests.
+	Interval time.Duration
+	// PrintStatus controls whether polling status is written to standard output.
+	PrintStatus bool
 }
 
 // NewJobManagement creates a new job management instance
@@ -57,9 +73,24 @@ func NewJobManagement(
 //
 //	:param launchData: The launch data
 func (jobManagement *JobManagement) Run(launchData JobTemplateSimpleRequestSchema) (err error) {
+	return jobManagement.RunContext(context.Background(), launchData)
+}
+
+// RunContext runs a job with a context.
+//
+//	:param ctx: The context to use for requests
+//	:param launchData: The launch data
+func (jobManagement *JobManagement) RunContext(
+	ctx context.Context,
+	launchData JobTemplateSimpleRequestSchema,
+) (err error) {
 	launchData.Inventory = jobManagement.inventoryID
 
-	jobData, err := jobManagement.jobTemplate.LaunchJobTemplate(jobManagement.jobTemplateID, launchData)
+	jobData, err := jobManagement.jobTemplate.LaunchJobTemplateContext(
+		ctx,
+		jobManagement.jobTemplateID,
+		launchData,
+	)
 
 	if err != nil {
 		return err
@@ -79,11 +110,35 @@ func (jobManagement *JobManagement) PollCompletion(
 	printStatus bool,
 	launchData JobTemplateSimpleRequestSchema,
 ) (completionResponse JobManagementPollCompletionResponseSchema, err error) {
+	return jobManagement.PollCompletionContext(
+		context.Background(),
+		PollOptions{
+			Interval:    5 * time.Second,
+			PrintStatus: printStatus,
+		},
+		launchData,
+	)
+}
+
+// PollCompletionContext runs a job and polls for completion with a context.
+//
+//	:param ctx: The context to use for requests and polling
+//	:param options: The polling options
+//	:param launchData: The launch data
+func (jobManagement *JobManagement) PollCompletionContext(
+	ctx context.Context,
+	options PollOptions,
+	launchData JobTemplateSimpleRequestSchema,
+) (completionResponse JobManagementPollCompletionResponseSchema, err error) {
+	if options.Interval <= 0 {
+		options.Interval = 5 * time.Second
+	}
+
 	response := JobManagementPollCompletionResponseSchema{Status: "new", JobID: jobManagement.jobID}
 
 	if jobManagement.jobID == 0 {
 
-		err = jobManagement.Run(launchData)
+		err = jobManagement.RunContext(ctx, launchData)
 
 		response.JobID = jobManagement.jobID
 
@@ -92,27 +147,47 @@ func (jobManagement *JobManagement) PollCompletion(
 		}
 	}
 
-	if printStatus {
+	if options.PrintStatus {
 		fmt.Printf("Polling Job ID %d current status %s\n", response.JobID, response.Status)
 	}
 
-	for response.Status != "successful" && response.Status != "failed" && response.Status != "error" && response.Status != "cancelled" {
-		response.Status, err = jobManagement.job.GetJobStatus(response.JobID)
+	for !isTerminalStatus(response.Status) {
+		response.Status, err = jobManagement.job.GetJobStatusContext(ctx, response.JobID)
 
 		if err != nil {
 			return response, err
 		}
 
-		if printStatus {
+		if options.PrintStatus {
 			fmt.Printf("Polling Job ID %d current status %s\n", response.JobID, response.Status)
 		}
 
-		time.Sleep(5 * time.Second)
+		if isTerminalStatus(response.Status) {
+			break
+		}
+
+		timer := time.NewTimer(options.Interval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return response, ctx.Err()
+		case <-timer.C:
+		}
 	}
 
-	if printStatus {
+	if options.PrintStatus {
 		fmt.Printf("Polling Job ID %d completed status %s\n", response.JobID, response.Status)
 	}
 
 	return response, nil
+}
+
+// isTerminalStatus reports whether a job status means polling is complete.
+func isTerminalStatus(status string) bool {
+	switch status {
+	case "successful", "failed", "error", "cancelled":
+		return true
+	default:
+		return false
+	}
 }

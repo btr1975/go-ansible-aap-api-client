@@ -1,11 +1,13 @@
 /*
-Package jobtemplates provides a way to manipulate jobs templates for Ansible AAP
+Package jobtemplates provides a way to manipulate job templates for Ansible AAP.
 */
 package jobtemplates
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"github.com/btr1975/go-ansible-aap-api-client/pkg/connection"
 	"github.com/btr1975/go-ansible-aap-api-client/pkg/dataconversion"
@@ -13,8 +15,11 @@ import (
 
 // JobTemplate represents an AAP job template
 type JobTemplate struct {
-	URI            string
-	connection     connection.BasicConnection
+	// The job template API URI.
+	URI string
+	// The connection used for API requests.
+	connection connection.BasicConnection
+	// The converter used for API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
@@ -100,6 +105,19 @@ func (jobTemplate *JobTemplate) LaunchJobTemplate(
 	id int32,
 	launchData any,
 ) (schemaResponse JobTemplateResponseSingleSchema, err error) {
+	return jobTemplate.LaunchJobTemplateContext(context.Background(), id, launchData)
+}
+
+// LaunchJobTemplateContext launches a job template by ID with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param id: The ID of the job template to launch
+//	:param launchData: The struct to use for the launch data
+func (jobTemplate *JobTemplate) LaunchJobTemplateContext(
+	ctx context.Context,
+	id int32,
+	launchData any,
+) (schemaResponse JobTemplateResponseSingleSchema, err error) {
 	schemaResponse = JobTemplateResponseSingleSchema{}
 
 	uri := fmt.Sprintf("%s%d/launch/", jobTemplate.URI, id)
@@ -110,7 +128,7 @@ func (jobTemplate *JobTemplate) LaunchJobTemplate(
 		return schemaResponse, err
 	}
 
-	response, err := jobTemplate.connection.Post(uri, jsonData)
+	response, err := postWithContext(ctx, jobTemplate.connection, uri, jsonData)
 
 	if err != nil {
 		return schemaResponse, err
@@ -123,4 +141,32 @@ func (jobTemplate *JobTemplate) LaunchJobTemplate(
 	}
 
 	return schemaResponse, nil
+}
+
+// contextPoster is the context-aware subset of the connection interface.
+type contextPoster interface {
+	PostContext(context.Context, string, []byte) (*http.Response, error)
+}
+
+// postWithContext performs a POST request using context support when available.
+//
+//	:param ctx: The context to use for the request
+//	:param basicConnection: The connection used for the request
+//	:param uri: The URI to use
+//	:param data: The data to send
+func postWithContext(
+	ctx context.Context,
+	basicConnection connection.BasicConnection,
+	uri string,
+	data []byte,
+) (*http.Response, error) {
+	if contextConnection, ok := basicConnection.(contextPoster); ok {
+		return contextConnection.PostContext(ctx, uri, data)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	return basicConnection.Post(uri, data)
 }

@@ -1,5 +1,5 @@
 /*
-Package organizations provides a way to manipulate organizations for Ansible AAP
+Package organizations provides a way to manipulate organizations for Ansible AAP.
 */
 package organizations
 
@@ -16,8 +16,10 @@ import (
 
 // Organization represents an AAP organization
 type Organization struct {
-	URI            string
+	// URI is the API path for organizations.
+	URI string
 	connection     connection.BasicConnection
+	// DataConversion converts API responses.
 	DataConversion dataconversion.DataConverterInterface
 }
 
@@ -174,7 +176,7 @@ func (organization *Organization) CreateOrganization(
 	return schemaResponse, nil
 }
 
-// GetOrganizationProjects gets an organizations projects
+// GetOrganizationProjects gets an organization's projects.
 //
 //	:param name: The name of the organization to get
 func (organization *Organization) GetOrganizationProjects(
@@ -210,7 +212,7 @@ func (organization *Organization) GetOrganizationProjects(
 	return projectResponseSchema, nil
 }
 
-// GetOrganizationInventories gets an organizations inventories
+// GetOrganizationInventories gets an organization's inventories.
 //
 //	:param name: The name of the organization to get
 func (organization *Organization) GetOrganizationInventories(
@@ -246,7 +248,7 @@ func (organization *Organization) GetOrganizationInventories(
 	return inventoriesResponseSchema, nil
 }
 
-// GetOrganizationJobTemplates gets an organizations job templates
+// GetOrganizationJobTemplates gets an organization's job templates.
 //
 //	:param name: The name of the organization to get
 func (organization *Organization) GetOrganizationJobTemplates(
