@@ -18,30 +18,46 @@ import (
 
 // BasicConnection is the basic connection interface
 type BasicConnection interface {
+	// Get performs a GET request.
 	Get(uri string, params map[string]string) (response *http.Response, err error)
+	// GetFromRelated performs a GET request from a related response.
 	GetFromRelated(uri string) (response *http.Response, err error)
+	// Post performs a POST request.
 	Post(uri string, data []byte) (response *http.Response, err error)
+	// PostFromRelated performs a POST request from a related response.
 	PostFromRelated(uri string, data []byte) (response *http.Response, err error)
+	// Patch performs a PATCH request.
 	Patch(uri string, data []byte) (response *http.Response, err error)
+	// Delete performs a DELETE request.
 	Delete(uri string, data []byte) (response *http.Response, err error)
 }
 
 // Connection is the basic connection
 type Connection struct {
-	BaseURL    *url.URL
-	Username   string
-	Password   string
-	SSLVerify  bool
+	// The base URL of the AAP server.
+	BaseURL *url.URL
+	// The username used for authentication.
+	Username string
+	// The password used for authentication.
+	Password string
+	// Whether TLS certificate verification is enabled.
+	SSLVerify bool
+	// The AAP API version path.
 	APIVersion string
-	Headers    map[string]string
-	transport  *http.Transport
-	client     *http.Client
+	// The HTTP headers applied to requests.
+	Headers map[string]string
+	// The transport used by the HTTP client.
+	transport *http.Transport
+	// The reusable HTTP client.
+	client *http.Client
 }
 
 // ConnectionOptions configures an HTTP connection.
 type ConnectionOptions struct {
+	// HTTPClient overrides the default HTTP client.
 	HTTPClient *http.Client
-	Timeout    time.Duration
+	// Timeout sets the default HTTP client timeout when HTTPClient is nil.
+	Timeout time.Duration
 }
 
 // NewConnection creates a new connection
@@ -51,6 +67,7 @@ type ConnectionOptions struct {
 //	:param password: The password to use for authentication
 //	:param sslVerify: Whether to verify the SSL certificate
 //	:param certPath: The path to the certificate to use for SSL verification
+//	:param options: Optional HTTP client and timeout configuration
 func NewConnection(
 	baseURL string,
 	username string,
@@ -147,6 +164,12 @@ func (connection *Connection) createRequest(method string, finalURL string, data
 	return connection.createRequestWithContext(context.Background(), method, finalURL, data)
 }
 
+// createRequestWithContext creates a new request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param method: The HTTP method to use
+//	:param finalURL: The final URL to use
+//	:param data: The data to send
 func (connection *Connection) createRequestWithContext(
 	ctx context.Context,
 	method string,
@@ -173,6 +196,11 @@ func (connection *Connection) createRequestWithContext(
 }
 
 // do executes an HTTP request and validates the response status.
+//
+//	:param ctx: The context to use for the request
+//	:param method: The HTTP method to use
+//	:param finalURL: The final URL to use
+//	:param data: The data to send
 func (connection *Connection) do(
 	ctx context.Context,
 	method string,
@@ -267,6 +295,10 @@ func (connection *Connection) Get(uri string, params map[string]string) (respons
 }
 
 // GetContext performs a GET request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
+//	:param params: The parameters to pass
 func (connection *Connection) GetContext(
 	ctx context.Context,
 	uri string,
@@ -284,6 +316,9 @@ func (connection *Connection) GetFromRelated(uri string) (response *http.Respons
 }
 
 // GetFromRelatedContext performs a GET request from a related response with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
 func (connection *Connection) GetFromRelatedContext(ctx context.Context, uri string) (*http.Response, error) {
 	finalURL := connection.removeQueryParams(connection.BaseURL.JoinPath(uri).String(), "name")
 	return connection.do(ctx, http.MethodGet, finalURL, nil)
@@ -298,6 +333,10 @@ func (connection *Connection) Post(uri string, data []byte) (response *http.Resp
 }
 
 // PostContext performs a POST request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
+//	:param data: The data to POST
 func (connection *Connection) PostContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
 	return connection.do(ctx, http.MethodPost, finalURL.String(), data)
@@ -312,6 +351,10 @@ func (connection *Connection) PostFromRelated(uri string, data []byte) (response
 }
 
 // PostFromRelatedContext performs a related POST request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
+//	:param data: The data to POST
 func (connection *Connection) PostFromRelatedContext(
 	ctx context.Context,
 	uri string,
@@ -330,6 +373,10 @@ func (connection *Connection) Patch(uri string, data []byte) (response *http.Res
 }
 
 // PatchContext performs a PATCH request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
+//	:param data: The data to PATCH
 func (connection *Connection) PatchContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
 	return connection.do(ctx, http.MethodPatch, finalURL.String(), data)
@@ -344,6 +391,10 @@ func (connection *Connection) Delete(uri string, data []byte) (response *http.Re
 }
 
 // DeleteContext performs a DELETE request with a context.
+//
+//	:param ctx: The context to use for the request
+//	:param uri: The URI to use
+//	:param data: The data to DELETE
 func (connection *Connection) DeleteContext(ctx context.Context, uri string, data []byte) (*http.Response, error) {
 	finalURL := connection.BaseURL.JoinPath(connection.APIVersion, uri)
 	return connection.do(ctx, http.MethodDelete, finalURL.String(), data)
